@@ -17,6 +17,18 @@ apiyakala https://test.canerduran.com/kirpi/ "ilanların başlığı, fiyatı, i
 ilanlar oturum anahtarı isteyen bir uçtan gelir. apiyakala anahtarı modele göstermeden bulur, üretilen istemci
 anahtarı her çalıştırmada siteden kendisi alır.
 
+## Gereksinimler
+
+- **API anahtarı gerekmez.** Bilgisayarında **Claude Code** (Claude Pro/Max aboneliği) ya da **Codex CLI**
+  (ChatGPT aboneliği) kurulu ve girişli olsun; kullanım aboneliğinden düşer, ayrıca token parası ödenmez.
+  `--model yok` ile hiç yapay zekâ kullanmadan basit bir iskelet de üretilebilir (sayfalama ve oturum
+  anahtarı gibi işleri çözmez).
+- **Linux** (Windows'ta WSL2). Üretilen kodu güvenli kutuda çalıştırıp test eden bubblewrap yalnız Linux'ta
+  var. macOS'ta ya da bubblewrap kurulu olmayan sistemde istemci yine üretilir ama **otomatik test edilmez**;
+  Codex kafessiz çalıştırılmadığı için orada yalnız `--model claude` kullanılabilir. Yalnız Ubuntu 24.04'te
+  denendi.
+- Python 3.10+ ve Playwright Chromium (kurulum adımları aşağıda).
+
 ## Neden
 
 Elle yapılan iş: DevTools'u aç, ağ sekmesinde yüzlerce isteğin arasında veriyi taşıyanı bul, başlıkları

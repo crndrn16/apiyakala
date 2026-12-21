@@ -18,6 +18,16 @@ apiyakala https://test.canerduran.com/kirpi/ "listing title, price, city and sel
 its listings come from an endpoint that requires a session key. apiyakala finds the flow without ever showing
 the key to the model, and the generated client fetches a fresh key from the site on every run.
 
+## Requirements
+
+- **No API key needed.** Have **Claude Code** (Claude Pro/Max subscription) or the **Codex CLI** (ChatGPT
+  subscription) installed and logged in; usage comes out of your subscription, no per-token billing.
+  `--model yok` produces a simple skeleton with no AI at all (it won't solve pagination or session keys).
+- **Linux** (WSL2 on Windows). The sandbox that test-runs generated code is bubblewrap, which is Linux-only.
+  On macOS, or without bubblewrap, the client is still generated but **not automatically tested**, and only
+  `--model claude` works there because Codex is never run outside its jail. Tested on Ubuntu 24.04 only.
+- Python 3.10+ and Playwright Chromium (install steps below).
+
 ## Why
 
 The manual way: open DevTools, dig through hundreds of requests for the one that carries the data, copy
