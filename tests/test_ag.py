@@ -575,6 +575,11 @@ def test_mitm_yanit_sinirlari(monkeypatch):
             mitm._yanit_oku(Sahte(yanit), "GET")
     tamam = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nmerha\r\n2\r\nba\r\n0\r\n\r\n"
     assert mitm._yanit_oku(Sahte(tamam), "GET")[2] == b"merhaba"
+    # baştaki sıfırlarla yazılmış parça boyu (NetScaler) geçerlidir; büyük boy yine reddedilir
+    sifirli = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n000000000005\r\nmerha\r\n00002\r\nba\r\n0000\r\n\r\n"
+    assert mitm._yanit_oku(Sahte(sifirli), "GET")[2] == b"merhaba"
+    with pytest.raises(mitm.MitmRed):
+        mitm._yanit_oku(Sahte(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0000FFFFFFFFF\r\n"), "GET")
 
 
 def test_mitm_red_mesaji_gercek_degeri_icermez(tmp_path: Path, monkeypatch):

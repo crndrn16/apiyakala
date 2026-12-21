@@ -271,7 +271,8 @@ def _yanit_oku(s, yontem: str) -> tuple[str, list[tuple[str, str]], bytes]:
                 kalan += _al(s)
             satir, _, kalan = kalan.partition(b"\r\n")
             boy = satir.split(b";")[0].strip()
-            if len(satir) > 1024 or not re.fullmatch(rb"[0-9a-fA-F]{1,8}", boy):
+            # Bazı yük dengeleyiciler (ör. NetScaler) boyu baştaki sıfırlarla yazar: 000000008a25
+            if len(satir) > 1024 or not re.fullmatch(rb"0*[0-9a-fA-F]{1,8}", boy):
                 raise MitmRed("geçersiz parça boyu")
             n = int(boy, 16)
             if n == 0:
