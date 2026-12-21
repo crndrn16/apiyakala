@@ -48,15 +48,16 @@ def tekrar_klasoru(klasor: Path, kok: Path) -> Path:
     if gercek.parent != kok or not gercek.is_dir():
         raise SystemExit(f"apiyakala: yalnız {kok} altındaki çıktı klasörleri yeniden işlenir: {klasor}")
     st = gercek.lstat()
-    if st.st_uid != os.getuid():
+    if hasattr(os, "getuid") and st.st_uid != os.getuid():
         raise SystemExit(f"apiyakala: klasör size ait değil: {gercek}")
-    os.chmod(gercek, 0o700, follow_symlinks=False)
+    if os.name != "nt":
+        os.chmod(gercek, 0o700, follow_symlinks=False)
     return gercek
 
 
 def _readme(klasor: Path, ozet: dict, sonuc: dict | None, dil: str, model: str) -> None:
     dosya = DILLER[dil]["dosya"]
-    calistir = "python3" if dil == "python" else "node"
+    calistir = ("python" if os.name == "nt" else "python3") if dil == "python" else "node"
     durum = {True: "çalıştı ✓", False: "denendi, çalışmadı ✗", None: "test edilmedi"}[sonuc and sonuc.get("basarili")]
     satirlar = [
         f"# {urlsplit(ozet['site'] or '').netloc} istemcisi",
@@ -70,8 +71,12 @@ def _readme(klasor: Path, ozet: dict, sonuc: dict | None, dil: str, model: str) 
         "",
         "## Çalıştırma",
         "",
-        "```bash",
-        "set -a; . ./gizli.env; set +a   # değerler tek tırnaklı, kabukta güvenli" if ozet["gizli_adlari"] else "# gizli değer yok",
+        *(["```powershell",
+           ("Get-Content gizli.env | ForEach-Object { if ($_ -match '^([^#=]+)=(.*)$') { "
+            "Set-Item \"env:$($matches[1])\" ($matches[2].Trim(\"'\")) } }") if ozet["gizli_adlari"] else "# gizli değer yok"]
+          if os.name == "nt" else
+          ["```bash",
+           "set -a; . ./gizli.env; set +a   # değerler tek tırnaklı, kabukta güvenli" if ozet["gizli_adlari"] else "# gizli değer yok"]),
         f"{calistir} {dosya}",
         "```",
         "",
@@ -153,6 +158,10 @@ def _chromium_kurulu() -> bool:
 
 
 def _doktor() -> int:
+    if os.name == "nt":
+        ipucu_pw = r".venv\Scripts\playwright install chromium"
+    else:
+        ipucu_pw = ".venv/bin/playwright install chromium"
     print(f"✓ Python {platform.python_version()}" if sys.version_info >= (3, 10)
           else f"✗ Python {platform.python_version()} (3.10+ gerekli)")
     if sys.version_info < (3, 10):
@@ -162,11 +171,13 @@ def _doktor() -> int:
         print("✓ Playwright Chromium kurulu")
     else:
         print("✗ Playwright Chromium kurulu değil")
-        print("  İpucu: .venv/bin/playwright install chromium")
+        print(f"  İpucu: {ipucu_pw}")
 
-    from .uret import kum_havuzu
+    from .uret import HAFIF_PLATFORMLAR, kum_havuzu
     bwrap = kum_havuzu()
-    if not bwrap:
+    if not bwrap and sys.platform in HAFIF_PLATFORMLAR:
+        print("✓ hafif koruma (statik denetim + zorunlu vekil); tam kum havuzu yalnız Linux'ta")
+    elif not bwrap:
         print("✗ bubblewrap (bwrap) bulunamadı")
         print("  İpucu: Ubuntu/Debian'da sudo apt install bubblewrap")
     else:
@@ -192,6 +203,9 @@ def _doktor() -> int:
 
 
 def main(argv=None) -> int:
+    for akis in (sys.stdout, sys.stderr):  # Windows konsolunda ✓ ✗ yazarken çökmesin
+        if os.name == "nt" and hasattr(akis, "reconfigure"):
+            akis.reconfigure(encoding="utf-8", errors="replace")
     os.umask(0o077)  # kayit.json, gizli.env ve tüm çıktılar yalnız sahibine açık
     argv = list(sys.argv[1:] if argv is None else argv)
     alt = argv[0] if argv else ""
@@ -204,7 +218,7 @@ def main(argv=None) -> int:
         for k in sorted(kok.glob("*"), reverse=True)[:30]:
             o = k / "ozet.json"
             if o.exists():
-                oz = json.loads(o.read_text())
+                oz = json.loads(o.read_text(encoding="utf-8"))
                 durum = "✓" if (k / "ornek_cikti.txt").exists() else "·"
                 print(f"{durum} {k.name:40} {oz.get('hedef', '')[:60]}")
         return 0

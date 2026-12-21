@@ -143,6 +143,9 @@ class Sertifikaci:
                                                 decipher_only=False), critical=True)
                    .add_extension(x509.NameConstraints(permitted_subtrees=izin, excluded_subtrees=None)
                                   if izin else x509.BasicConstraints(ca=True, path_length=0), critical=True)
+                   # Python 3.13+ VERIFY_X509_STRICT: SKI/AKI olmadan zincir reddedilir
+                   .add_extension(x509.SubjectKeyIdentifier.from_public_key(self._anahtar.public_key()),
+                                  critical=False)
                    .sign(self._anahtar, hashes.SHA256()))
         self.ca_pem = self.ca.public_bytes(serialization.Encoding.PEM)
         self._dizin = tempfile.mkdtemp(prefix="apiyakala-yaprak-")  # 700; yaprak anahtarları, iş bitince silinir
@@ -165,9 +168,16 @@ class Sertifikaci:
                     .add_extension(x509.SubjectAlternativeName([x509.DNSName(host)]), critical=False)
                     .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
                     .add_extension(x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+                    .add_extension(x509.KeyUsage(digital_signature=True, content_commitment=False,
+                                                 key_encipherment=False, data_encipherment=False, key_agreement=False,
+                                                 key_cert_sign=False, crl_sign=False, encipher_only=False,
+                                                 decipher_only=False), critical=True)
+                    .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(self._anahtar.public_key()),
+                                   critical=False)
+                    .add_extension(x509.SubjectKeyIdentifier.from_public_key(anahtar.public_key()), critical=False)
                     .sign(self._anahtar, self._hashes.SHA256()))
             yol = os.path.join(self._dizin, secrets.token_hex(8) + ".pem")
-            fd = os.open(yol, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            fd = os.open(yol, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
             with os.fdopen(fd, "wb") as f:
                 f.write(anahtar.private_bytes(ser.Encoding.PEM, ser.PrivateFormat.PKCS8, ser.NoEncryption()))
                 f.write(sert.public_bytes(ser.Encoding.PEM))

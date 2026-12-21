@@ -108,10 +108,10 @@ def model_cagir(istem: str, model: str, log=print) -> str:
     """claude: Claude Code aboneliği (araçsız), codex: Codex CLI (salt okunur)."""
     if model.startswith("claude"):
         ad = model.split(":", 1)[1] if ":" in model else "sonnet"
-        komut = ["claude", "-p", "--output-format", "text", "--model", ad, "--tools", "",
+        komut = [komut_yolu("claude"), "-p", "--output-format", "text", "--model", ad, "--tools", "",
                  "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence"]
         r = subprocess.run(komut, input=istem, capture_output=True, text=True, timeout=900,
-                           cwd=tempfile.gettempdir())
+                           cwd=tempfile.gettempdir(), encoding="utf-8", errors="replace")
         if r.returncode != 0:
             raise RuntimeError(f"claude hata verdi ({r.returncode}): {r.stderr[-800:] or r.stdout[-800:]}")
         return r.stdout
@@ -166,6 +166,25 @@ def gereken_gizliler(ozet: dict, gizli_env: dict, izinli: set[str] | None = None
 
 
 CODEX_ALANLARI = {".openai.com", ".chatgpt.com"}
+NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+HAFIF_PLATFORMLAR = ("win32", "darwin")  # bubblewrap olmayan sistemler: Python istemcileri hafif korumayla test edilir
+
+
+def koruma_kipi(dil: str = "python") -> str | None:
+    """'kum_havuzu' (bwrap), 'hafif' (Windows/macOS, yalnız Python) ya da None (çalıştırılmaz)."""
+    if kum_havuzu():
+        return "kum_havuzu"
+    if sys.platform in HAFIF_PLATFORMLAR and dil == "python":
+        return "hafif"
+    return None
+
+
+def komut_yolu(ad: str) -> str:
+    """claude/codex'in tam yolu (Windows'ta .cmd/.exe dahil)."""
+    yol = shutil.which(ad)
+    if not yol:
+        raise RuntimeError(f"{ad} bulunamadı: kurulu ve PATH'te olmalı (apiyakala doktor)")
+    return yol
 
 
 def _codex_kafeste(istem: str, ad: str | None) -> str:
@@ -174,10 +193,9 @@ def _codex_kafeste(istem: str, ad: str | None) -> str:
     Codex jetonu yenilerse yeni auth.json asıl dizine güvenle geri yazılır."""
     b = kum_havuzu()
     if not b:
-        raise KumHavuzuYok("bubblewrap bulunamadı; Codex kafessiz çağrılmaz (claude modelini kullanın)")
-    codex = shutil.which("codex")
-    if not codex:
-        raise RuntimeError("codex bulunamadı")
+        raise KumHavuzuYok("bubblewrap bulunamadı; Codex kafessiz çağrılmaz (claude modelini kullanın; "
+                           "Codex modeli yalnız Linux'ta)")
+    codex = komut_yolu("codex")
     codex = str(Path(codex).resolve())  # bağ zincirinin ara halkaları kafeste yok
     asil_ev = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     asil_auth = asil_ev / "auth.json"
@@ -224,7 +242,7 @@ def _codex_kafeste(istem: str, ad: str | None) -> str:
         if r.returncode != 0 or not son.exists():
             ek = f" (vekil engelledi: {'; '.join(reddedilen[:3])})" if reddedilen else ""
             raise RuntimeError(f"codex hata verdi ({r.returncode}){ek}: {r.stderr[-800:]}")
-        return son.read_text()
+        return son.read_text(encoding="utf-8")
 
 
 def kum_havuzu() -> str | None:
@@ -295,16 +313,21 @@ def calistir(dosya: Path, dil: str, gizli_env: dict, zaman: int = 90,
     bwrap yoksa çalıştırmaz. Dönen nesnede .reddedilen, .gecen, .kurallar var."""
     from .mitm import Sertifikaci, gizli_kurallari, ust_baglami
     from .vekil import izinli_mi
-    b = kum_havuzu()
-    if not b:
+    kip = koruma_kipi(dil)
+    if kip is None:
+        if sys.platform in HAFIF_PLATFORMLAR:
+            raise KumHavuzuYok("JS istemcisi bu platformda test edilmez (yalnız Linux kum havuzunda); kod klasörde")
         raise KumHavuzuYok("bubblewrap bulunamadı; üretilen kod kum havuzu olmadan çalıştırılmaz "
-                           "(bwrap kur ya da APIYAKALA_BWRAP ile yolunu ver; kod klasörde, test edilmedi)")
+                           "(sudo apt install bubblewrap ya da APIYAKALA_BWRAP ile yolunu ver; kod klasörde, test edilmedi)")
     klasor = dosya.parent.resolve()
     calisma = _calisma_klasoru(klasor).resolve()
     hedef = calisma / dosya.name
-    fd = os.open(hedef, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    fd = os.open(hedef, os.O_WRONLY | os.O_CREAT | os.O_EXCL | NOFOLLOW, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(dosya.read_text(encoding="utf-8"))
+    if kip == "hafif":
+        return _calistir_hafif(hedef, calisma, gizli_env, zaman, izinli, kayit)
+    b = kum_havuzu()
     yorumlayici = DILLER[dil]["calistir"]
     izin_kumesi = izinli if izinli is not None else set()
     kurallar = gizli_kurallari(kayit or {"istekler": []}, gizli_env,
@@ -342,6 +365,55 @@ def calistir(dosya: Path, dil: str, gizli_env: dict, zaman: int = 90,
                 r.reddedilen = list(dict.fromkeys(vekil.reddedilen))
                 r.gecen = sorted(vekil.gecen)
                 r.kurallar = kurallar
+                r.koruma = "kum_havuzu"
+                return r
+    finally:
+        sertifikaci.kapat()
+
+
+def hafif_ortam(calisma: Path, vekil_adresi: str, ca_yolu: str, yer_tutucular: dict) -> dict:
+    """Hafif kipte çocuk sürecin ortamı SIFIRDAN kurulur: ev/geçici dizinler _calisma, tüm trafik vekile,
+    gizli değerlerin yalnız yer tutucuları. Ana sürecin ortamından yalnız sistemin çalışması için gerekenler."""
+    ortam = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR", "LANG", "LC_ALL", "LC_CTYPE") if k in os.environ}
+    c = str(calisma)
+    ortam.update(PATH=os.path.dirname(sys.executable), HOME=c, USERPROFILE=c, APPDATA=c, LOCALAPPDATA=c,
+                 TEMP=c, TMP=c, TMPDIR=c, HTTP_PROXY=vekil_adresi, HTTPS_PROXY=vekil_adresi,
+                 http_proxy=vekil_adresi, https_proxy=vekil_adresi, NO_PROXY="", no_proxy="",
+                 REQUESTS_CA_BUNDLE=ca_yolu, SSL_CERT_FILE=ca_yolu, PYTHONIOENCODING="utf-8",
+                 PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1")
+    ortam.update(yer_tutucular)
+    return ortam
+
+
+def _calistir_hafif(hedef: Path, calisma: Path, gizli_env: dict, zaman: int, izinli: set[str] | None,
+                    kayit: dict | None) -> subprocess.CompletedProcess:
+    """Kum havuzu olmayan Windows/macOS: kod önce sıkı statik denetimden geçer (denetle(hafif=True)), sonra
+    ortamı sıfırdan kurulmuş bir Python sürecinde, tüm trafiği TLS'i açan vekilden geçirerek çalışır. Gizli
+    değerler yine yalnız vekilde. Kum havuzu kadar güçlü değildir (süreç kullanıcı yetkisiyle çalışır)."""
+    from .mitm import Sertifikaci, gizli_kurallari, ust_baglami
+    from .vekil import izinli_mi
+    sorunlar = denetle(hedef.read_text(encoding="utf-8"), "python", hafif=True)
+    if sorunlar:
+        r = subprocess.CompletedProcess([], 1, "", "hafif koruma denetimi, çalıştırılmadı: " + "; ".join(sorunlar))
+        r.reddedilen, r.gecen, r.kurallar, r.koruma = [], [], [], "hafif"
+        return r
+    izin_kumesi = izinli if izinli is not None else set()
+    kurallar = gizli_kurallari(kayit or {"istekler": []}, gizli_env,
+                               lambda h: izinli is None or izinli_mi(h, izin_kumesi))
+    sertifikaci = Sertifikaci(izinli or {"."})
+    try:
+        with tempfile.TemporaryDirectory(prefix="apiyakala-") as gecici:
+            ca_yolu = os.path.join(gecici, "ca.pem")
+            with open(ca_yolu, "wb") as f:
+                f.write(sertifikaci.ca_pem)  # yalnız genel sertifika; özel anahtar bellekte
+            with Vekil(izinli, mitm=sertifikaci, kurallar=kurallar, ust_tls=ust_baglami()) as vekil:
+                ortam = hafif_ortam(calisma, vekil.adres, ca_yolu, {k.ad: k.yer_tutucu for k in kurallar})
+                r = subprocess.run([sys.executable, "-I", hedef.name], cwd=calisma, capture_output=True,
+                                   text=True, encoding="utf-8", errors="replace", timeout=zaman, env=ortam)
+                r.reddedilen = list(dict.fromkeys(vekil.reddedilen))
+                r.gecen = sorted(vekil.gecen)
+                r.kurallar = kurallar
+                r.koruma = "hafif"
                 return r
     finally:
         sertifikaci.kapat()
@@ -462,6 +534,22 @@ def bos_oran(cikti: str) -> float | None:
     return bos / toplam if toplam else None
 
 
+DIR_FD_VAR = os.open in os.supports_dir_fd and hasattr(os, "O_DIRECTORY") and os.name != "nt"
+
+
+def _bag_mi(yol: Path) -> bool:
+    j = getattr(yol, "is_junction", None)
+    return yol.is_symlink() or bool(j and j())
+
+
+def _yol_denetle(yol: Path) -> None:
+    """dir_fd olmayan sistemler (Windows) için: yolun hiçbir bileşeni sembolik bağ/junction olmasın."""
+    yol = Path(os.path.abspath(yol))
+    for p in [yol, *yol.parents]:
+        if _bag_mi(p):
+            raise OSError(f"güvenli olmayan yol (sembolik bağ/junction): {p}")
+
+
 def _dizin_ac(yol: Path) -> int:
     """Dizini kökten başlayarak, hiçbir bileşende sembolik bağ izlemeden açar (O_NOFOLLOW)."""
     yol = Path(os.path.abspath(yol))
@@ -481,6 +569,20 @@ def guvenli_yaz(yol: Path, metin: str, ekle: bool = False) -> None:
     """Sembolik bağ izlemeden yaz: üst dizinler bağsız açılır; yaprak bağ, sabit bağ (nlink>1) ya da
     normal dosya değilse silinip yeniden oluşturulur; izin her durumda 600."""
     yol = Path(yol)
+    if not DIR_FD_VAR:
+        _yol_denetle(yol)
+        if yol.exists() and (not yol.is_file() or os.stat(yol).st_nlink > 1):
+            yol.unlink()
+        if ekle and yol.exists():
+            with open(yol, "a", encoding="utf-8") as f:
+                f.write(metin)
+            return
+        if yol.exists():
+            yol.unlink()
+        fd = os.open(yol, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(metin)
+        return
     dfd = _dizin_ac(yol.parent)
     try:
         ad = yol.name
@@ -516,6 +618,11 @@ def guvenli_yaz(yol: Path, metin: str, ekle: bool = False) -> None:
 def guvenli_oku(yol: Path) -> str:
     """Sembolik bağ izlemeden, yalnız normal dosyayı okur."""
     yol = Path(yol)
+    if not DIR_FD_VAR:
+        _yol_denetle(yol)
+        if not yol.is_file():
+            raise OSError(f"normal dosya değil: {yol}")
+        return yol.read_text(encoding="utf-8")
     dfd = _dizin_ac(yol.parent)
     try:
         fd = os.open(yol.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
@@ -563,7 +670,7 @@ def uret(ozet: dict, klasor: Path, dil: str = "python", model: str = "claude", d
         if not test:
             sonuc["basarili"] = None
             return sonuc
-        sorunlar = denetle(kod, dil) if denetim else []
+        sorunlar = denetle(kod, dil, hafif=koruma_kipi(dil) == "hafif") if denetim else []
         if sorunlar:
             log("  güvenlik denetimi kodu çalıştırmadı: " + "; ".join(sorunlar[:3]))
             sonuc.update(basarili=False, cikti="güvenlik denetimi: " + "; ".join(sorunlar))
@@ -572,8 +679,11 @@ def uret(ozet: dict, klasor: Path, dil: str = "python", model: str = "claude", d
                      f"Yanıtında YALNIZ tek bir ```{d['kutu']}``` kod bloğu olsun.\n\nŞU ANKİ KOD:\n```{d['kutu']}\n{kod}```")
             continue
         if i == 1:
+            kip = koruma_kipi(dil)
             log("  kum havuzu: " + (f"bubblewrap (ev klasörü gizli, ayrı _calisma, ağ yalnız {', '.join(sorted(izinli))})"
-                                    if kum_havuzu() else "YOK"))
+                                    if kip == "kum_havuzu" else
+                                    "yok (Windows/macOS) → hafif koruma: statik denetim + zorunlu vekil, ağ yalnız "
+                                    + ", ".join(sorted(izinli)) if kip == "hafif" else "YOK"))
         log(f"  çalıştırılıyor: {dosya.name}")
         try:
             r = calistir(dosya, dil, gizli_env, izinli=izinli, kayit=kayit)

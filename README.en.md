@@ -23,9 +23,15 @@ the key to the model, and the generated client fetches a fresh key from the site
 - **No API key needed.** Have **Claude Code** (Claude Pro/Max subscription) or the **Codex CLI** (ChatGPT
   subscription) installed and logged in; usage comes out of your subscription, no per-token billing.
   `--model yok` produces a simple skeleton with no AI at all (it won't solve pagination or session keys).
-- **Linux** (WSL2 on Windows). The sandbox that test-runs generated code is bubblewrap, which is Linux-only.
-  On macOS, or without bubblewrap, the client is still generated but **not automatically tested**, and only
-  `--model claude` works there because Codex is never run outside its jail. Tested on Ubuntu 24.04 only.
+- **Windows, macOS and Linux.** How generated code is test-run depends on the platform:
+  - **Linux:** full sandbox (bubblewrap): no home dir, separate network, one exit through a checking proxy.
+  - **Windows and macOS:** "light protection". The Python client first passes a strict allowlist (no files,
+    no commands, no direct sockets, no disabling the proxy, no changing environment variables), then runs in a
+    process with a freshly built environment where all traffic goes through the proxy. Secrets still live only
+    in the proxy. It is weaker than the sandbox: the code runs with your user's rights.
+  - JS clients (`--dil js`) and the Codex model are test-run on Linux only; on Windows/macOS use Python and
+    `--model claude`.
+  - Tested on: Ubuntu 24.04 (Python 3.12) and Windows (Python 3.13, no WSL). Not yet tried on a real Mac.
 - Python 3.10+ and Playwright Chromium (install steps below).
 
 ## Why
@@ -62,15 +68,27 @@ protection law (GDPR etc.) when personal data is involved.
 
 ## Install
 
+Linux and macOS:
+
 ```bash
 git clone https://github.com/crndrn16/apiyakala ~/apiyakala && cd ~/apiyakala
 python3 -m venv .venv && .venv/bin/pip install -e .
 .venv/bin/playwright install chromium
 ln -s ~/apiyakala/.venv/bin/apiyakala ~/.local/bin/apiyakala
-sudo apt install bubblewrap        # required to test-run generated code
+sudo apt install bubblewrap        # Linux only: full sandbox
 ```
 
-You need either `claude` (Claude Code) or `codex` installed and logged in.
+Windows (PowerShell):
+
+```powershell
+git clone https://github.com/crndrn16/apiyakala; cd apiyakala
+py -m venv .venv; .venv\Scripts\pip install -e .
+.venv\Scripts\playwright install chromium
+.venv\Scripts\apiyakala doktor
+```
+
+You need either `claude` (Claude Code) or `codex` installed and logged in. `apiyakala doktor` shows anything
+missing.
 
 ## Usage
 

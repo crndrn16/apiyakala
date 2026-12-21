@@ -35,7 +35,54 @@ YASAK_OZNITELIK = {"system", "popen", "fork", "forkpty", "remove", "unlink", "rm
 SYS_IZINLI = {"argv", "exit", "stdout", "stderr", "version_info", "maxsize"}
 
 
-def _python(kod: str) -> list[str]:
+# Hafif kip (kum havuzu olmayan Windows/macOS): ağ yalnız requests üzerinden ve ortamdaki vekilden geçmeli.
+HAFIF_CIKAN_MODUL = {"http", "http.cookies", "urllib", "xml.etree.ElementTree", "logging"}
+HAFIF_YASAK_AD = {"proxies", "trust_env", "mount", "adapters", "packages", "urllib3", "urlopen", "build_opener",
+                  "install_opener", "ProxyHandler", "HTTPConnection", "HTTPSConnection", "HTTPAdapter", "PoolManager",
+                  "create_connection", "client", "socket", "ssl", "get_adapter", "merge_environment_settings",
+                  "rebuild_proxies", "resolve_proxies", "getproxies", "proxy_bypass", "should_bypass_proxies"}
+HAFIF_YASAK_ARGUMAN = {"proxies", "trust_env"}
+ENVIRON_OKUMA = {"get", "keys", "items", "values", "copy"}
+
+
+def _hafif(agac) -> list[str]:
+    sorun = []
+
+    def ekle(d, metin):
+        sorun.append(f"{metin} (satır {getattr(d, 'lineno', '?')})")
+
+    ebeveyn = {c: d for d in ast.walk(agac) for c in ast.iter_child_nodes(d)}
+    for d in ast.walk(agac):
+        if isinstance(d, ast.Import):
+            for a in d.names:
+                if a.name in HAFIF_CIKAN_MODUL:
+                    ekle(d, f"bu platformda izinsiz modül: {a.name} (yalnız requests ile istek at)")
+        elif isinstance(d, ast.ImportFrom):
+            if (d.module or "") in HAFIF_CIKAN_MODUL:
+                ekle(d, f"bu platformda izinsiz modül: {d.module}")
+            for a in d.names:
+                if a.name in HAFIF_YASAK_AD:
+                    ekle(d, f"bu platformda yasak ad: {a.name}")
+        elif isinstance(d, ast.Attribute):
+            if d.attr in HAFIF_YASAK_AD:
+                ekle(d, f"bu platformda yasak: .{d.attr} (vekili atlatabilir)")
+            if d.attr == "request" and isinstance(d.value, ast.Name) and d.value.id == "urllib":
+                ekle(d, "bu platformda yasak: urllib.request")
+            if (d.attr == "environ" and isinstance(d.value, ast.Name) and d.value.id == "os"):
+                ust = ebeveyn.get(d)
+                okuma = ((isinstance(ust, ast.Attribute) and ust.attr in ENVIRON_OKUMA) or
+                         (isinstance(ust, ast.Subscript) and isinstance(ust.ctx, ast.Load)) or
+                         (isinstance(ust, ast.Compare)))
+                if not okuma:
+                    ekle(d, "os.environ yalnız okunabilir (get / [ad])")
+        elif isinstance(d, ast.Name) and d.id in HAFIF_YASAK_AD:
+            ekle(d, f"bu platformda yasak ad: {d.id}")
+        elif isinstance(d, ast.keyword) and (d.arg in HAFIF_YASAK_ARGUMAN or d.arg is None):
+            ekle(d, f"bu platformda yasak argüman: {d.arg + '=' if d.arg else '**sözlük'}")
+    return sorun
+
+
+def _python(kod: str, hafif: bool = False) -> list[str]:
     try:
         agac = ast.parse(kod)
     except SyntaxError as e:
@@ -87,6 +134,8 @@ def _python(kod: str) -> list[str]:
         elif isinstance(d, ast.Constant) and isinstance(d.value, str):
             if re.search(r"(^|/)\.(ssh|aws|config|codex|claude|gnupg|netrc)\b|/etc/(passwd|shadow)|~/", d.value):
                 ekle(d, "ev klasörü/sistem yolu")
+    if hafif:
+        sorun += _hafif(agac)
     return sorun
 
 
@@ -147,5 +196,6 @@ def _js(kod: str) -> list[str]:
     return sorun
 
 
-def denetle(kod: str, dil: str = "python") -> list[str]:
-    return _python(kod) if dil == "python" else _js(kod)
+def denetle(kod: str, dil: str = "python", hafif: bool = False) -> list[str]:
+    """hafif=True: kum havuzu olmayan platformlar için ek kurallar (ağ yalnız requests + ortamdaki vekil)."""
+    return _python(kod, hafif) if dil == "python" else _js(kod)

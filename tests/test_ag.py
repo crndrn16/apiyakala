@@ -7,10 +7,15 @@ import socket
 import threading
 from pathlib import Path
 
+import sys
+
 import pytest
 
 from apiyakala import uret
 from apiyakala.vekil import Reddedildi, Vekil, coz, genel_ip_mi
+
+POSIX = pytest.mark.skipif(os.name == "nt", reason="POSIX'e özgü (sembolik bağ, dosya izni)")
+LINUX = pytest.mark.skipif(sys.platform != "linux", reason="yalnız Linux kum havuzu")
 
 
 class _Yerel:
@@ -179,6 +184,7 @@ def test_tarayici_yerel_aga_gitmez():
         yerel.kapat()
 
 
+@POSIX
 def test_guvenli_yaz_bag_ve_izin(tmp_path: Path):
     kurban = tmp_path / "kurban.txt"
     kurban.write_text("dokunulmadı")
@@ -209,6 +215,7 @@ def test_guvenli_yaz_bag_ve_izin(tmp_path: Path):
     assert kurban.read_text() == "dokunulmadı"
 
 
+@POSIX
 def test_tekrar_yalniz_cikti_kokunde(tmp_path: Path):
     from apiyakala.cli import tekrar_klasoru
     kok = tmp_path / "kok"
@@ -492,6 +499,7 @@ def test_gizli_komut_satirinda_yok_ve_soket_dizini_salt_okunur(tmp_path: Path, m
     assert yakalanan["env"]["GIZLI_1"] == yt
 
 
+@LINUX
 def test_ev_altindaki_genel_dizin_baglanmaz(tmp_path: Path, monkeypatch):
     from apiyakala import uret as u
     ev = tmp_path / "ev"

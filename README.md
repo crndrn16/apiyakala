@@ -23,10 +23,15 @@ anahtarı her çalıştırmada siteden kendisi alır.
   (ChatGPT aboneliği) kurulu ve girişli olsun; kullanım aboneliğinden düşer, ayrıca token parası ödenmez.
   `--model yok` ile hiç yapay zekâ kullanmadan basit bir iskelet de üretilebilir (sayfalama ve oturum
   anahtarı gibi işleri çözmez).
-- **Linux** (Windows'ta WSL2). Üretilen kodu güvenli kutuda çalıştırıp test eden bubblewrap yalnız Linux'ta
-  var. macOS'ta ya da bubblewrap kurulu olmayan sistemde istemci yine üretilir ama **otomatik test edilmez**;
-  Codex kafessiz çalıştırılmadığı için orada yalnız `--model claude` kullanılabilir. Yalnız Ubuntu 24.04'te
-  denendi.
+- **Windows, macOS ve Linux.** Üretilen kodu çalıştırıp test etme koruması platforma göre değişir:
+  - **Linux:** tam kum havuzu (bubblewrap): ev klasörü yok, ayrı ağ, tek çıkış denetleyen vekil.
+  - **Windows ve macOS:** "hafif koruma". Python istemcisi önce sıkı bir izin listesinden geçer (dosya, komut,
+    doğrudan bağlantı, vekili kapatma, ortam değişkeni değiştirme yasak), sonra ortamı sıfırdan kurulmuş bir
+    süreçte bütün trafiği vekilden geçerek çalışır. Gizli değerler yine yalnız vekilde kalır. Kum havuzu kadar
+    güçlü değildir: kod senin kullanıcı yetkinle çalışır.
+  - JS istemcileri (`--dil js`) ve Codex modeli yalnız Linux'ta test edilir; Windows/macOS'ta Python ve
+    `--model claude` kullan.
+  - Denendiği sistemler: Ubuntu 24.04 (Python 3.12) ve Windows (Python 3.13, WSL'siz). macOS henüz gerçek makinede denenmedi.
 - Python 3.10+ ve Playwright Chromium (kurulum adımları aşağıda).
 
 ## Neden
@@ -98,14 +103,27 @@ kişisel veri topluyorsanız ilgili mevzuata (KVKK, GDPR) dikkat edin.
 
 ## Kurulum
 
+Linux ve macOS:
+
 ```bash
 git clone https://github.com/crndrn16/apiyakala ~/apiyakala && cd ~/apiyakala
 python3 -m venv .venv && .venv/bin/pip install -e .
 .venv/bin/playwright install chromium     # tarayıcı yoksa
 ln -s ~/apiyakala/.venv/bin/apiyakala ~/.local/bin/apiyakala
+sudo apt install bubblewrap               # yalnız Linux: tam kum havuzu
 ```
 
-Model için `claude` (Claude Code) ya da `codex` CLI'nin kurulu ve girişli olması yeter.
+Windows (PowerShell):
+
+```powershell
+git clone https://github.com/crndrn16/apiyakala; cd apiyakala
+py -m venv .venv; .venv\Scripts\pip install -e .
+.venv\Scripts\playwright install chromium
+.venv\Scripts\apiyakala doktor
+```
+
+Model için `claude` (Claude Code) ya da `codex` CLI'nin kurulu ve girişli olması yeter. Eksik bir şey olup
+olmadığını `apiyakala doktor` gösterir.
 
 ## Kullanım
 
@@ -183,7 +201,9 @@ Bilinen, kapatılmamış bir açık yok. Teorik olarak kalanlar:
   (ör. `POST /api/sepet/`) kod da oraya istek atabilir. Böyle kayıtlarda `--test-etme` ile önce okuyun.
 - Statik denetim (`denetim.py`) erken eleme katmanıdır, tam olamaz. Sınır kum havuzu ve vekildir.
 - `--har` ile verilen kayıt, tarayıcınızda ne açtıysanız onu içerir: paylaşmadan önce bakın.
-- Kum havuzu Linux + bubblewrap ister. macOS/Windows'ta kod üretilir ama çalıştırılmaz.
+- Tam kum havuzu Linux + bubblewrap ister. Windows/macOS'taki hafif koruma statik denetime ve vekile dayanır;
+  denetimi atlatan bir Python yapısı bulunursa kod kullanıcı yetkisiyle dosyalara erişebilir. Güvenmediğin
+  sitelerde Linux kullan ya da `--test-etme` ile kodu önce oku.
 
 ## Test
 

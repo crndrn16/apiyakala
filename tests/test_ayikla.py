@@ -1,5 +1,10 @@
 import json
+import os
 from pathlib import Path
+
+import pytest
+
+POSIX = pytest.mark.skipif(os.name == "nt", reason="POSIX'e özgü (kabuk, dosya izni)")
 
 from apiyakala.ayikla import ayikla, gurultu_mu, yol_kalibi
 from apiyakala.uret import _kod_cek, env_oku, sablon_uret
@@ -85,11 +90,11 @@ def test_kod_cek():
 
 def test_env_ve_sablon(tmp_path: Path):
     ozet, gizli = ayikla(_kayit())
-    (tmp_path / "gizli.env").write_text(gizli.env_metni())
+    (tmp_path / "gizli.env").write_text(gizli.env_metni(), encoding="utf-8")
     env = env_oku(tmp_path / "gizli.env")
     assert TOKEN in env.values()
     yol = sablon_uret(ozet, tmp_path)
-    compile(yol.read_text(), str(yol), "exec")
+    compile(yol.read_text(encoding="utf-8"), str(yol), "exec")
 
 
 def test_har_oku(tmp_path: Path):
@@ -138,6 +143,7 @@ def test_ic_ice_json_acilir():
     assert dizi_yollari(acik)[0]["yol"] == f"loaderData[1].{IC_JSON}.ranks"
 
 
+@POSIX
 def test_env_dosyasi_kabukta_guvenli(tmp_path: Path):
     import subprocess
     from apiyakala.ayikla import Gizli
@@ -241,10 +247,17 @@ def test_kum_havuzu_yoksa_calistirmaz(tmp_path: Path, monkeypatch):
     import pytest
     from apiyakala import uret
     monkeypatch.setattr(uret, "kum_havuzu", lambda: None)
+    monkeypatch.setattr(uret.sys, "platform", "linux")
     f = tmp_path / "istemci.py"
     f.write_text("print('merhaba')\n")
     with pytest.raises(uret.KumHavuzuYok):
         uret.calistir(f, "python", {})
+    # Windows/macOS: JS istemcisi hafif kipte de çalıştırılmaz
+    monkeypatch.setattr(uret.sys, "platform", "win32")
+    j = tmp_path / "istemci.mjs"
+    j.write_text("console.log(1)\n")
+    with pytest.raises(uret.KumHavuzuYok, match="JS"):
+        uret.calistir(j, "js", {})
 
 
 def test_kum_havuzu_cikti_klasorune_yazamaz_ve_bag_birakamaz(tmp_path: Path):
@@ -308,6 +321,7 @@ def test_kum_havuzu_gizler(tmp_path: Path):
                  "gizli": None, "path_ok": True, "baska": []}
 
 
+@POSIX
 def test_cikti_klasoru_ve_dosyalar_ozel(tmp_path: Path, monkeypatch):
     import os
     from apiyakala import cli

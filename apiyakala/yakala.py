@@ -144,7 +144,7 @@ def yakala(url: str, hedef: str = "", ara: str | None = None, tikla: list[str] |
                         "Chrome/146.0.0.0 Safari/537.36"),
         )
         if cerez_dosyasi:
-            baglam.add_cookies(json.loads(Path(cerez_dosyasi).read_text()))
+            baglam.add_cookies(json.loads(Path(cerez_dosyasi).read_text(encoding="utf-8")))
         sayfa = baglam.new_page()
         sayfa.on("response", lambda y: _kaydet_yanit(y, istekler))
         log(f"açılıyor: {url}")
