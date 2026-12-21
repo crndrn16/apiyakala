@@ -5,13 +5,18 @@
   apiyakala --har kayit.har "..."                      # kendi tarayıcından aldığın HAR ile
   apiyakala tekrar <klasör> [--model codex]            # aynı kayıttan yeniden üret
   apiyakala liste                                      # önceki çalıştırmalar
+  apiyakala doktor                                     # ortamı denetle
 """
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
+import platform
 import re
+import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -135,6 +140,57 @@ def _ortak(p: argparse.ArgumentParser) -> None:
     p.add_argument("--sessiz", action="store_true")
 
 
+def _chromium_kurulu() -> bool:
+    if importlib.util.find_spec("playwright") is None:
+        return False
+    from playwright.sync_api import sync_playwright
+
+    try:
+        with sync_playwright() as p:
+            return Path(p.chromium.executable_path).is_file()
+    except Exception:
+        return False
+
+
+def _doktor() -> int:
+    print(f"✓ Python {platform.python_version()}" if sys.version_info >= (3, 10)
+          else f"✗ Python {platform.python_version()} (3.10+ gerekli)")
+    if sys.version_info < (3, 10):
+        print("  İpucu: Python 3.10 veya üstünü kurun.")
+
+    if _chromium_kurulu():
+        print("✓ Playwright Chromium kurulu")
+    else:
+        print("✗ Playwright Chromium kurulu değil")
+        print("  İpucu: .venv/bin/playwright install chromium")
+
+    from .uret import kum_havuzu
+    bwrap = kum_havuzu()
+    if not bwrap:
+        print("✗ bubblewrap (bwrap) bulunamadı")
+        print("  İpucu: Ubuntu/Debian'da sudo apt install bubblewrap")
+    else:
+        try:
+            sonuc = subprocess.run([bwrap, "--die-with-parent", "--unshare-all", "--ro-bind", "/", "/",
+                                    "--", "/usr/bin/true"], capture_output=True, timeout=5, check=False)
+            calisiyor = sonuc.returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            calisiyor = False
+        if calisiyor:
+            print("✓ bubblewrap (bwrap) kurulu ve çalışıyor")
+        else:
+            print("✗ bubblewrap (bwrap) kurulu ama çalışmıyor")
+            print("  İpucu: bubblewrap kurulumunu ve kullanıcı ad alanı desteğini kontrol edin.")
+
+    for komut in ("claude", "codex"):
+        if shutil.which(komut):
+            print(f"✓ {komut} PATH'te")
+        else:
+            print(f"✗ {komut} PATH'te yok")
+            print(f"  İpucu: {komut} CLI'yi kurup PATH'e ekleyin.")
+    return 0
+
+
 def main(argv=None) -> int:
     os.umask(0o077)  # kayit.json, gizli.env ve tüm çıktılar yalnız sahibine açık
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -152,6 +208,9 @@ def main(argv=None) -> int:
                 durum = "✓" if (k / "ornek_cikti.txt").exists() else "·"
                 print(f"{durum} {k.name:40} {oz.get('hedef', '')[:60]}")
         return 0
+
+    if alt == "doktor":
+        return _doktor()
 
     if alt == "tekrar":
         p = argparse.ArgumentParser(prog="apiyakala tekrar")

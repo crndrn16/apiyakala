@@ -81,6 +81,7 @@ apiyakala <url> "<goal>" --tikla "Filter"         # click a button (repeatable)
 apiyakala --har session.har "<goal>"              # logged-in sites: export a HAR from your browser
 apiyakala tekrar <folder> --model codex           # regenerate from the same capture
 apiyakala liste                                   # previous runs
+apiyakala doktor                                  # check the environment
 ```
 
 Main options: `--model claude|claude:opus|codex|yok`, `--dil python|js`, `--sure 20` (seconds of

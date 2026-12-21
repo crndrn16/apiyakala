@@ -116,6 +116,7 @@ apiyakala <url> "<hedef>" --tikla "Filtrele"      # düğmeye bastır (birden ç
 apiyakala --har kayit.har "<hedef>"               # giriş gereken site: kendi tarayıcından HAR
 apiyakala tekrar <klasör> --model codex           # aynı kayıttan yeniden üret
 apiyakala liste                                   # önceki işler
+apiyakala doktor                                  # çalışma ortamını denetle
 ```
 
 | Seçenek | Varsayılan | Açıklama |
