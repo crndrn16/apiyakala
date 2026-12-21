@@ -174,8 +174,8 @@ def koruma_kipi(dil: str = "python") -> str | None:
     """'kum_havuzu' (bwrap), 'hafif' (Windows/macOS, yalnız Python) ya da None (çalıştırılmaz)."""
     if kum_havuzu():
         return "kum_havuzu"
-    if sys.platform in HAFIF_PLATFORMLAR and dil == "python":
-        return "hafif"
+    if sys.platform in HAFIF_PLATFORMLAR and dil == "python" and os.environ.get("APIYAKALA_HAFIF") == "1":
+        return "hafif"  # yalnız kullanıcı açıkça izin verdiyse (--hafif ya da soruya "e")
     return None
 
 
@@ -315,8 +315,11 @@ def calistir(dosya: Path, dil: str, gizli_env: dict, zaman: int = 90,
     from .vekil import izinli_mi
     kip = koruma_kipi(dil)
     if kip is None:
-        if sys.platform in HAFIF_PLATFORMLAR:
+        if sys.platform in HAFIF_PLATFORMLAR and dil != "python":
             raise KumHavuzuYok("JS istemcisi bu platformda test edilmez (yalnız Linux kum havuzunda); kod klasörde")
+        if sys.platform in HAFIF_PLATFORMLAR:
+            raise KumHavuzuYok("kod bu bilgisayarda çalıştırılmadı (hafif koruma kapalı; açmak için --hafif); "
+                               "kod klasörde, test edilmedi")
         raise KumHavuzuYok("bubblewrap bulunamadı; üretilen kod kum havuzu olmadan çalıştırılmaz "
                            "(sudo apt install bubblewrap ya da APIYAKALA_BWRAP ile yolunu ver; kod klasörde, test edilmedi)")
     klasor = dosya.parent.resolve()

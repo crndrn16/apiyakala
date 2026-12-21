@@ -25,7 +25,8 @@ anahtarı her çalıştırmada siteden kendisi alır.
   anahtarı gibi işleri çözmez).
 - **Windows, macOS ve Linux.** Üretilen kodu çalıştırıp test etme koruması platforma göre değişir:
   - **Linux:** tam kum havuzu (bubblewrap): ev klasörü yok, ayrı ağ, tek çıkış denetleyen vekil.
-  - **Windows ve macOS:** "hafif koruma". Python istemcisi önce sıkı bir izin listesinden geçer (dosya, komut,
+  - **Windows ve macOS:** "hafif koruma", yalnız `--hafif` verirsen ya da sorulduğunda "e" dersen açılır;
+    açmazsan kod üretilir ama bu bilgisayarda çalıştırılmaz. Python istemcisi önce sıkı bir izin listesinden geçer (dosya, komut,
     doğrudan bağlantı, vekili kapatma, ortam değişkeni değiştirme yasak), sonra ortamı sıfırdan kurulmuş bir
     süreçte bütün trafiği vekilden geçerek çalışır. Gizli değerler yine yalnız vekilde kalır. Kum havuzu kadar
     güçlü değildir: kod senin kullanıcı yetkinle çalışır.

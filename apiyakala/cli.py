@@ -114,6 +114,8 @@ def _isle(kayit: dict, klasor: Path, a, log) -> int:
         return 3
     sablon_uret(ozet, klasor)
     sonuc = None
+    if a.model != "yok" and not a.test_etme:
+        _hafif_izni(a, log)
     if a.model != "yok":
         sonuc = uret(ozet, klasor, dil=a.dil, model=a.model, deneme=a.deneme, test=not a.test_etme,
                      denetim=not a.denetimsiz, yargic=not a.yargicsiz, yalniz_site=a.yalniz_site, log=log)
@@ -128,6 +130,23 @@ def _isle(kayit: dict, klasor: Path, a, log) -> int:
     return 0 if a.model == "yok" or a.test_etme else 1
 
 
+def _hafif_izni(a, log) -> None:
+    """Kum havuzu olmayan Windows/macOS'ta üretilen kodu çalıştırmak açık izin ister: --hafif ya da soruya 'e'."""
+    from .uret import HAFIF_PLATFORMLAR, kum_havuzu
+    if kum_havuzu() or sys.platform not in HAFIF_PLATFORMLAR or a.dil != "python":
+        return
+    izin = getattr(a, "hafif", False) or os.environ.get("APIYAKALA_HAFIF") == "1"
+    if not izin and sys.stdin.isatty():
+        print("Bu bilgisayarda tam kum havuzu yok (yalnız Linux'ta var). Üretilen kod, sitenin içeriğinden\n"
+              "etkilenmiş olabilir; hafif korumada statik denetimden ve vekilden geçer ama senin kullanıcı\n"
+              "yetkinle çalışır. Güvendiğin sitelerde deneyip düzeltmesine izin verirsen kod daha iyi çıkar.")
+        izin = input("Üretilen kodu bu bilgisayarda hafif korumayla deneyeyim mi? [e/H] ").strip().lower() in ("e", "evet", "y", "yes")
+    if izin:
+        os.environ["APIYAKALA_HAFIF"] = "1"
+    else:
+        log("hafif koruma kapalı: kod üretilecek ama bu bilgisayarda çalıştırılmayacak (açmak için --hafif)")
+
+
 def _ortak(p: argparse.ArgumentParser) -> None:
     p.add_argument("--model", default="claude",
                    help="claude (varsayılan, Claude Code aboneliği), claude:opus, codex, codex:<model> ya da yok")
@@ -135,6 +154,8 @@ def _ortak(p: argparse.ArgumentParser) -> None:
     p.add_argument("--deneme", type=int, default=3, help="çalışmazsa kaç kez düzeltilsin")
     p.add_argument("--en-cok", type=int, default=8, help="modele gösterilecek en fazla uç sayısı")
     p.add_argument("--test-etme", action="store_true", help="üretilen kodu çalıştırma")
+    p.add_argument("--hafif", action="store_true",
+                   help="Windows/macOS: üretilen kodu hafif korumayla (kum havuzu olmadan) bu bilgisayarda deneyerek düzelt")
     p.add_argument("--yargicsiz", action="store_true", help="çıktının hedefi karşıladığını ayrıca denetletme")
     p.add_argument("--denetimsiz", action="store_true",
                    help="yasak yapı denetimini kapat (önerilmez: kod sitenin içeriğinden etkilenmiş olabilir)")

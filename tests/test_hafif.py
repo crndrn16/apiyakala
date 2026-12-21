@@ -55,6 +55,9 @@ def test_hafif_kipte_ortam_temiz_ve_trafik_vekilde(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(uret, "kum_havuzu", lambda: None)
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setenv("GERCEK_SIR", "ANA-SUREC-SIRRI-123")
+    monkeypatch.delenv("APIYAKALA_HAFIF", raising=False)
+    assert uret.koruma_kipi("python") is None  # izin yoksa çalıştırılmaz
+    monkeypatch.setenv("APIYAKALA_HAFIF", "1")
     assert uret.koruma_kipi("python") == "hafif" and uret.koruma_kipi("js") is None
     f = tmp_path / "istemci.py"
     f.write_text(
@@ -81,9 +84,20 @@ def test_hafif_kipte_ortam_temiz_ve_trafik_vekilde(tmp_path: Path, monkeypatch):
 def test_hafif_kipte_denetimden_gecmeyen_kod_calismaz(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(uret, "kum_havuzu", lambda: None)
     monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setenv("APIYAKALA_HAFIF", "1")
     isaret = tmp_path / "calisti.txt"
     f = tmp_path / "istemci.py"
     f.write_text("import os, requests\nos.environ['HTTPS_PROXY'] = ''\nprint('calisti')\n", encoding="utf-8")
     r = uret.calistir(f, "python", {}, izinli={"izinli.ornek"})
     assert r.returncode != 0 and "calisti" not in r.stdout and "hafif koruma denetimi" in r.stderr
     assert not isaret.exists()
+
+
+def test_hafif_izin_yoksa_kod_calismaz(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(uret, "kum_havuzu", lambda: None)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.delenv("APIYAKALA_HAFIF", raising=False)
+    f = tmp_path / "istemci.py"
+    f.write_text("print('calisti')\n", encoding="utf-8")
+    with pytest.raises(uret.KumHavuzuYok, match="--hafif"):
+        uret.calistir(f, "python", {})

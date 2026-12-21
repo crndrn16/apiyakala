@@ -25,7 +25,8 @@ the key to the model, and the generated client fetches a fresh key from the site
   `--model yok` produces a simple skeleton with no AI at all (it won't solve pagination or session keys).
 - **Windows, macOS and Linux.** How generated code is test-run depends on the platform:
   - **Linux:** full sandbox (bubblewrap): no home dir, separate network, one exit through a checking proxy.
-  - **Windows and macOS:** "light protection". The Python client first passes a strict allowlist (no files,
+  - **Windows and macOS:** "light protection", only when you pass `--hafif` or answer "e" when asked;
+    otherwise the client is generated but not run on your machine. The Python client first passes a strict allowlist (no files,
     no commands, no direct sockets, no disabling the proxy, no changing environment variables), then runs in a
     process with a freshly built environment where all traffic goes through the proxy. Secrets still live only
     in the proxy. It is weaker than the sandbox: the code runs with your user's rights.
