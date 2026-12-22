@@ -61,6 +61,20 @@ so that pointing an LLM at untrusted web content stays safe:
 - **Runs on your subscription.** Default model is the local Claude Code CLI (`claude -p`); `--model codex`
   uses the Codex CLI, `--model yok` produces a model-free skeleton.
 
+## FAQ
+
+**Does it work on Mac?** Yes, macOS is supported, though it has not yet been tested on a real Mac. Full sandboxing is Linux-only; Python clients can be tested with light protection on macOS.
+
+**Can I use it on Windows (WSL2)?** Yes. Windows has native installation instructions, and WSL2 can follow the Linux installation steps.
+
+**Is it paid, and do I need an API key?** No separate API key is needed; Claude Code or Codex CLI usage comes from your subscription. `--model yok` creates a simple skeleton without AI.
+
+**Can it handle sites that require login?** Sign in with your browser, export a HAR file, and pass it with `--har`; session cookies are kept in the local `gizli.env` file.
+
+**Why might Cloudflare or other bot-protected sites fail?** A headless browser can be stopped by a Cloudflare challenge or similar strong bot protection; the tool does not bypass these protections.
+
+**Where are the results saved?** By default, results go to `~/apiyakala-ciktilar/<domain>-<time>/`; use `--cikti` to choose another output root.
+
 ## Responsible use
 
 apiyakala only reads traffic your browser already sees; it does not bypass logins, CAPTCHAs or paywalls.

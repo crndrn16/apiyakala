@@ -96,6 +96,20 @@ kopyala, sayfalamayı çöz, istemciyi yaz, dene. apiyakala bunu tek komuta indi
 - **Abonelikle çalışır.** Varsayılan model yerel Claude Code CLI'dir (`claude -p`), ayrı API anahtarı gerekmez.
   `--model codex` ile Codex CLI, `--model yok` ile modelsiz iskelet.
 
+## SSS
+
+**Mac'te çalışır mı?** Evet; macOS desteklenir ancak henüz gerçek bir Mac'te denenmedi. Tam kum havuzu Linux'a özgüdür; macOS'ta Python istemcileri hafif korumayla test edilir.
+
+**Windows'ta (WSL2) kullanabilir miyim?** Evet. Windows kurulumu vardır; WSL2'de Linux kurulum adımlarını izleyebilirsiniz.
+
+**Ücretli mi, API anahtarı gerekiyor mu?** Ayrı bir API anahtarı gerekmez; Claude Code veya Codex CLI kullanımı kendi aboneliğinizden düşer. `--model yok` yapay zekâsız basit bir iskelet üretir.
+
+**Giriş isteyen sitelerde çalışır mı?** Tarayıcınızda oturum açtıktan sonra HAR dışa aktarın ve `--har` ile verin; oturum çerezleri yerel `gizli.env` dosyasında tutulur.
+
+**Cloudflare veya bot korumalı siteler neden çalışmayabilir?** Başsız tarayıcı, Cloudflare challenge veya benzeri ağır bot korumaları tarafından durdurulabilir; araç bu korumaları aşmaz.
+
+**Veriler nereye kaydedilir?** Varsayılan olarak `~/apiyakala-ciktilar/<alan>-<zaman>/` içine kaydedilir; `--cikti` ile başka bir çıktı kökü seçebilirsiniz.
+
 ## Sorumlu kullanım
 
 apiyakala yalnız tarayıcının zaten gördüğü trafiği okur; giriş, CAPTCHA ya da ödeme duvarını aşmaz.
