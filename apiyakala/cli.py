@@ -277,11 +277,26 @@ def main(argv=None) -> int:
     if a.har and a.url and not a.hedef and not re.match(r"https?://", a.url):
         a.hedef, a.url = a.url, None  # apiyakala --har x.har "hedef"
     if a.har:
-        kayit = har_oku(a.har, a.hedef)
+        try:
+            kayit = har_oku(a.har, a.hedef)
+        except FileNotFoundError:
+            print(f"apiyakala: HAR dosyası bulunamadı: {a.har}", file=sys.stderr)
+            return 2
+        except (json.JSONDecodeError, UnicodeError):
+            print(f"apiyakala: HAR dosyası geçerli JSON değil: {a.har}", file=sys.stderr)
+            return 2
         klasor = _klasor(a.cikti, kayit["url"] or "har")
         log(f"HAR okundu: {len(kayit['istekler'])} istek")
     elif a.url:
-        url = a.url if re.match(r"https?://", a.url) else "https://" + a.url
+        url = a.url if "://" in a.url else "https://" + a.url
+        try:
+            parsed = urlsplit(url)
+            gecersiz = parsed.scheme not in ("http", "https") or not parsed.hostname
+        except ValueError:
+            gecersiz = True
+        if gecersiz:
+            print("apiyakala: URL http:// veya https:// olmalı ve alan adı içermeli.", file=sys.stderr)
+            return 2
         klasor = _klasor(a.cikti, url)
         try:
             kayit = yakala(url, a.hedef, ara=a.ara, tikla=a.tikla, sure=a.sure, cerez_dosyasi=a.cerez,
