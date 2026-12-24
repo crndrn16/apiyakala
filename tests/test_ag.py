@@ -137,6 +137,7 @@ def test_kum_havuzu_yerel_sunucuya_ulasamaz(tmp_path: Path):
 
 
 @pytest.mark.parametrize("dil", ["python", "js"])
+@pytest.mark.skipif(os.environ.get("CI") == "true", reason="CI ortamında dış ağ testi çalıştırılmaz")
 def test_kum_havuzu_izinli_ada_vekille_gider(tmp_path: Path, dil):
     _kum_gerekli()
     if not _internet_var():
@@ -156,6 +157,7 @@ def test_kum_havuzu_izinli_ada_vekille_gider(tmp_path: Path, dil):
     assert r.gecen == ["example.com"]
 
 
+@pytest.mark.skipif(os.environ.get("CI") == "true", reason="CI ortamında tarayıcı ikilisi kurulmaz")
 def test_tarayici_yerel_aga_gitmez():
     """Başlangıç adresi reddedilir; genel bir sayfadan (burada data: sayfası) 127.0.0.1'e fetch de gitmez."""
     pytest.importorskip("playwright")

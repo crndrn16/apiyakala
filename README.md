@@ -1,5 +1,7 @@
 # apiyakala
 
+[![CI](https://github.com/crndrn16/apiyakala/actions/workflows/test.yml/badge.svg)](https://github.com/crndrn16/apiyakala/actions/workflows/test.yml)
+
 [English](README.en.md) · MIT · Python 3.10+
 
 <p align="center"><img src="docs/demo.gif" width="300" alt="apiyakala demo: örnek siteden tek komutla çalışan istemci"></p>
