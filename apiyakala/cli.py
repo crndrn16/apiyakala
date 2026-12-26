@@ -223,6 +223,68 @@ def _doktor() -> int:
     return 0
 
 
+def _liste_kayitlari(kok: Path) -> list[dict[str, str]]:
+    kayitlar = []
+    if not kok.is_dir():
+        return kayitlar
+    for klasor in sorted((p for p in kok.iterdir() if p.is_dir()), key=lambda p: p.name, reverse=True):
+        tarih = "?"
+        m = re.search(r"-(\d{8})-(\d{6})$", klasor.name)
+        if m:
+            tarih = f"{m[1][:4]}-{m[1][4:6]}-{m[1][6:]} {m[2][:2]}:{m[2][2:4]}:{m[2][4:]}"
+
+        site = model = sonuc = "?"
+        ozet_yolu = klasor / "ozet.json"
+        try:
+            ozet = json.loads(ozet_yolu.read_text(encoding="utf-8"))
+            if isinstance(ozet, dict):
+                adres = ozet.get("site")
+                if isinstance(adres, str):
+                    try:
+                        site = urlsplit(adres).netloc or "?"
+                    except ValueError:
+                        pass
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            pass
+
+        try:
+            readme = (klasor / "README.md").read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            readme = ""
+        m = re.search(r"^- Üretim:.*?model `([^`]+)`", readme, re.M)
+        if m:
+            model = m[1]
+        m = re.search(r"^- Durum: (.+)$", readme, re.M)
+        if m:
+            durum = m[1].lower()
+            if "çalıştı" in durum and "çalışmadı" not in durum:
+                sonuc = "çalıştı"
+            elif "çalışmadı" in durum:
+                sonuc = "çalışmadı"
+        elif (klasor / "ornek_cikti.txt").is_file():
+            sonuc = "çalıştı"
+
+        kayitlar.append({"tarih": tarih, "site": site, "model": model, "sonuc": sonuc})
+    return kayitlar
+
+
+def _liste(argv: list[str]) -> int:
+    p = argparse.ArgumentParser(prog="apiyakala liste")
+    p.add_argument("--json", action="store_true", help="kayıtları JSON listesi olarak yaz")
+    a = p.parse_args(argv)
+    kayitlar = _liste_kayitlari(VARSAYILAN_KOK)
+    if a.json:
+        print(json.dumps(kayitlar, ensure_ascii=False))
+        return 0
+    basliklar = {"tarih": "TARİH", "site": "SİTE", "model": "MODEL", "sonuc": "SONUÇ"}
+    genislik = {alan: max(len(basliklar[alan]), *(len(k[alan]) for k in kayitlar))
+                for alan in basliklar}
+    print("  ".join(basliklar[alan].ljust(genislik[alan]) for alan in basliklar))
+    for kayit in kayitlar:
+        print("  ".join(kayit[alan].ljust(genislik[alan]) for alan in basliklar))
+    return 0
+
+
 def main(argv=None) -> int:
     for akis in (sys.stdout, sys.stderr):  # Windows konsolunda ✓ ✗ yazarken çökmesin
         if os.name == "nt" and hasattr(akis, "reconfigure"):
@@ -235,14 +297,7 @@ def main(argv=None) -> int:
         return 0
 
     if alt == "liste":
-        kok = VARSAYILAN_KOK
-        for k in sorted(kok.glob("*"), reverse=True)[:30]:
-            o = k / "ozet.json"
-            if o.exists():
-                oz = json.loads(o.read_text(encoding="utf-8"))
-                durum = "✓" if (k / "ornek_cikti.txt").exists() else "·"
-                print(f"{durum} {k.name:40} {oz.get('hedef', '')[:60]}")
-        return 0
+        return _liste(argv[1:])
 
     if alt == "doktor":
         return _doktor()
